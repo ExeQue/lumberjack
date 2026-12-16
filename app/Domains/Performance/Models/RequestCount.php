@@ -30,8 +30,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $status_code
  * @property int $count
  * @property int $duration_us summed over the counted requests
+ * @property int $failed_count MCP calls answered with an error, whatever their status
+ * @property int $unknown_count MCP calls whose outcome the SDK could not tell
  */
-#[Fillable(['project_id', 'environment', 'minute', 'method', 'domain', 'route', 'kind', 'status_code', 'count', 'duration_us'])]
+#[Fillable(['project_id', 'environment', 'minute', 'method', 'domain', 'route', 'kind', 'status_code', 'count', 'duration_us', 'failed_count', 'unknown_count'])]
 #[WithoutTimestamps]
 #[UseEloquentBuilder(RequestCountBuilder::class)]
 #[UseFactory(RequestCountFactory::class)]

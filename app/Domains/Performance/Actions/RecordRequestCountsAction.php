@@ -49,8 +49,12 @@ class RecordRequestCountsAction
                 ];
                 $key = implode("\0", $row);
 
-                $rows[$key] ??= [...$row, 'count' => 0, 'duration_us' => 0];
+                $rows[$key] ??= [...$row, 'count' => 0, 'duration_us' => 0, 'failed_count' => 0, 'unknown_count' => 0];
                 $rows[$key]['count'] += (int) $count['count'];
+                // Never more than the requests they are a share of; an MCP call without an outcome is unknown.
+                $failed = self::share($count['failed'] ?? null, (int) $count['count']);
+                $rows[$key]['failed_count'] += $failed;
+                $rows[$key]['unknown_count'] += self::share($count['unknown'] ?? ($row['kind'] === RequestKind::Mcp->value && ! isset($count['failed']) ? $count['count'] : null), (int) $count['count'] - $failed);
                 $rows[$key]['duration_us'] += is_numeric($count['duration_ms_sum'] ?? null) ? max(0, (int) round((float) $count['duration_ms_sum'] * 1000)) : 0;
             }
         }
@@ -62,9 +66,16 @@ class RecordRequestCountsAction
             RequestCount::query()->upsert($chunk, ['project_id', 'environment', 'minute', 'method', 'domain', 'route', 'kind', 'status_code'], [
                 'count' => DB::raw('request_counts.count + excluded.count'),
                 'duration_us' => DB::raw('request_counts.duration_us + excluded.duration_us'),
+                'failed_count' => DB::raw('request_counts.failed_count + excluded.failed_count'),
+                'unknown_count' => DB::raw('request_counts.unknown_count + excluded.unknown_count'),
             ]);
         }
 
         return count($rows);
+    }
+
+    private static function share(mixed $value, int $of): int
+    {
+        return is_numeric($value) ? max(0, min($of, (int) $value)) : 0;
     }
 }

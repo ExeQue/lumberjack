@@ -168,12 +168,16 @@ final class ShowcaseCatalog
     }
 
     /**
-     * A SaaS API: JSON only, many small requests, a few slow exports.
+     * A SaaS API: JSON only, many small requests, a few slow exports, and an MCP server
+     * whose calls each are a route of their own (/mcp → tool). An MCP route's extra names
+     * the method and tool called, and the share that failed (null: it streams its answer).
      *
      * @return array<string, mixed>
      */
     private static function ordersApi(): array
     {
+        $mcp = fn (string $method, ?string $tool = null, ?float $failed = 0.0): array => ['kind' => 'mcp', 'call' => [$method, $tool], 'failed' => $failed];
+
         return [
             'team' => 'Local Team',
             'name' => 'Orders API',
@@ -200,6 +204,12 @@ final class ShowcaseCatalog
                 ['GET', '/api/v1/exports/{export}', 'api.exports.show', 0.6, 2400, ['slow' => 0.2]],
                 ['POST', '/oauth/token', 'passport.token', 4, 120, ['401' => 0.04]],
                 ['GET', '/api/v1/me', 'api.me', 6, 25, ['401' => 0.01, '429' => 0.006]],
+                ['POST', '/mcp → find-order', 'mcp', 4, 60, $mcp('tools/call', 'find-order', 0.02)],
+                ['POST', '/mcp → refund-order', 'mcp', 0.6, 420, $mcp('tools/call', 'refund-order', 0.12)],
+                ['POST', '/mcp → sales-report', 'mcp', 0.8, 1900, $mcp('tools/call', 'sales-report', null)],
+                ['POST', '/mcp → (tools/list)', 'mcp', 1.5, 15, $mcp('tools/list')],
+                // A tool the server does not have.
+                ['POST', '/mcp → (tools/call)', 'mcp', 0.1, 8, ['400' => 1.0, ...$mcp('tools/call', null, 1.0)]],
             ],
             'pages' => [],
             'queries' => [
@@ -207,6 +217,8 @@ final class ShowcaseCatalog
                 '/api/v1/orders/{order}' => [['select * from "orders" where "id" = ? and "account_id" = ? limit 1', 'app/Http/Controllers/Api/OrderController.php:40', 0.7], ['select * from "order_lines" where "order_id" in (?)', 'app/Http/Resources/OrderResource.php:31', 1.1]],
                 'POST /api/v1/orders' => [['insert into "orders" ("account_id", "reference", "total", "created_at", "updated_at") values (?, ?, ?, ?, ?) returning "id"', 'app/Actions/CreateOrderAction.php:38', 2.6]],
                 '/api/v1/exports/{export}' => [['select "orders".*, "customers"."email" from "orders" inner join "customers" on "customers"."id" = "orders"."customer_id" where "orders"."account_id" = ? and "orders"."created_at" between ? and ?', 'app/Exports/OrderExport.php:52', 1700]],
+                '/mcp → find-order' => [['select * from "orders" where "reference" = ? and "account_id" = ? limit 1', 'app/Mcp/Tools/FindOrder.php:31', 0.9]],
+                '/mcp → sales-report' => [['select date_trunc(\'day\', "created_at") as day, sum("total") as total from "orders" where "account_id" = ? group by 1', 'app/Mcp/Tools/SalesReport.php:44', 900]],
                 '/oauth/token' => [['select * from "oauth_clients" where "id" = ? limit 1', 'vendor/laravel/passport/src/ClientRepository.php:47', 0.6]],
             ],
             'spans' => [

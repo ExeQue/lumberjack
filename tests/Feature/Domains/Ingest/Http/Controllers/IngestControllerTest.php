@@ -455,6 +455,25 @@ describe('request kinds and context', function () {
             ->and($request->context)->toEqual(['livewire' => ['components' => [['name' => 'cart.checkout', 'class' => 'App\\Livewire\\Checkout', 'calls' => ['save'], 'updates' => 2]], 'page' => '/cart']]);
     });
 
+    it('stores the method, the name and the outcome of an MCP call, and nothing else', function (mixed $failed, ?bool $stored) {
+        $this->postJson('/api/ingest', $this->batch([
+            ['type' => 'request', 'method' => 'POST', 'route' => '/mcp → get-timeline', 'url' => 'https://x.test/mcp', 'status' => 200, 'duration_ms' => 40, 'kind' => 'mcp', 'context' => [
+                'mcp' => ['method' => 'tools/call', 'name' => 'get-timeline', 'failed' => $failed, 'arguments' => ['member' => 'never kept']],
+            ]],
+        ]), $this->auth)->assertStatus(202);
+
+        $request = RequestRun::sole();
+
+        expect($request->kind)->toBe(RequestKind::Mcp)
+            ->and($request->route)->toBe('/mcp → get-timeline')
+            ->and($request->context)->toEqual(['mcp' => ['method' => 'tools/call', 'name' => 'get-timeline', 'failed' => $stored]]);
+    })->with([
+        'failed' => [true, true],
+        'answered' => [false, false],
+        'unknown' => [null, null],
+        'no boolean' => ['yes', null],
+    ]);
+
     it('stores an unknown kind and a context that is no object as an ordinary request', function () {
         $this->postJson('/api/ingest', $this->batch([
             ['type' => 'request', 'method' => 'GET', 'route' => '/', 'url' => 'https://x.test/', 'status' => 200, 'duration_ms' => 1, 'kind' => 'from-a-newer-sdk', 'context' => 'nope'],

@@ -115,6 +115,7 @@ class RouteController
                     'host' => $r->host,
                     'domain' => $r->domain,
                     'status' => $r->status_code,
+                    'mcp_failed' => $r->context['mcp']['failed'] ?? null,
                     'duration_us' => $r->duration_us,
                     'trace_id' => $r->trace_id,
                     'queries' => $r->trace_id !== null ? (int) ($queries[$r->trace_id] ?? 0) : null,

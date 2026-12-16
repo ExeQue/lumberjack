@@ -19,6 +19,7 @@ return [
         'inertia-partial' => 'Inertia partial',
         'inertia-prefetch' => 'Inertia prefetch',
         'livewire' => 'Livewire',
+        'mcp' => 'MCP',
     ],
     'sort' => [
         'label' => 'Sort',
@@ -27,6 +28,7 @@ return [
         'errors' => 'Highest error rate',
         'total' => 'Most total time',
         'apdex' => 'Lowest Apdex',
+        'mcp_errors' => 'Highest MCP error rate',
     ],
     'columns' => [
         'trend' => 'Requests over time',
@@ -34,6 +36,9 @@ return [
         'domain' => 'Domain',
         'requests' => 'Requests',
         'error_rate' => 'Error rate',
+        'mcp_errors' => 'MCP errors',
+        'mcp_errors_help' => 'Share of MCP calls answered with an error, such as a tool error. A tool error is an HTTP 200, so it is not in the error rate.',
+        'mcp_errors_unknown' => 'unknown',
         'total' => 'Total time',
         'apdex' => 'Apdex',
         'apdex_help' => 'Share of satisfied requests: within :target is satisfied, within :tolerated counts half, slower or a 5xx counts nothing.',
@@ -42,6 +47,9 @@ return [
     'empty_body' => 'Nothing matches the filters in this period.',
     'detail' => [
         'summary' => ':requests requests · p95 :p95 · error rate :errors',
+        'mcp_errors' => 'MCP errors: :failed of :known calls (:rate)',
+        'mcp_unknown' => '{1} Whether 1 call failed is unknown, as for a streamed answer.|[2,*] Whether :calls calls failed is unknown, as for a streamed answer.',
+        'mcp_failed' => 'MCP error',
         'hourly' => 'Response time over the period (p50 and p95)',
         'chart_label' => 'Response time over the period. Highest p95 was :p95 at :time.',
         'slowest' => 'Slowest requests',

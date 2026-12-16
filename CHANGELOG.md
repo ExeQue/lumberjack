@@ -4,6 +4,12 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+### Added
+
+- **MCP** requests: a call to an app's `laravel/mcp` server is shown under the tool it called (`/mcp → get-timeline`) with the kind **MCP**, also on its trace. The new **MCP errors** column, with a sort of its own, is the share of calls answered with an error, such as a tool error. Those are HTTP 200, so they stay out of the error rate; calls whose outcome the SDK cannot tell are left out, and said to be unknown. Needs Laravel Lumberjack 0.16.0 or newer. Only the method, the tool's name and whether it failed are stored.
+- The `list_routes` MCP tool returns `mcp` for those routes (`failed`, `unknown`, `error_rate`) and sorts by `mcp_errors`.
+- `POST /api/ingest` takes `failed` and `unknown` on `request_counts` rows of the kind `mcp`.
+
 ## [0.16.0] - 2026-11-23
 
 ### Added

@@ -86,7 +86,7 @@ class ShowcaseTrafficSeeder extends Seeder
                 for ($n = Showcase::poisson($mean * $rate * self::OLD_RATE_FACTOR); $n > 0; $n--) {
                     $i = (int) Showcase::pick($share);
                     [$status, $us] = $this->request($routes[$i], $broken, $load);
-                    $this->sampledRun($project, $spec, $environment, $routes[$i], $ts, $status, $us, $rate * self::OLD_RATE_FACTOR);
+                    $this->sampledRun($project, $spec, $environment, $routes[$i], $ts, $status, $us, $rate * self::OLD_RATE_FACTOR, Showcase::mcpFailed($routes[$i]));
                 }
 
                 continue;
@@ -99,16 +99,19 @@ class ShowcaseTrafficSeeder extends Seeder
 
                 for ($n = Showcase::poisson($mean * $share[$i]); $n > 0; $n--) {
                     [$status, $us] = $this->request($route, $broken, $load);
-                    $sums[$status] ??= [0, 0];
+                    $failed = Showcase::mcpFailed($route);
+                    $sums[$status] ??= [0, 0, 0, 0];
                     $sums[$status][0]++;
                     $sums[$status][1] += $us;
+                    $sums[$status][2] += (int) $failed;
+                    $sums[$status][3] += (int) (($route[5]['kind'] ?? null) === 'mcp' && $failed === null);
 
                     if (Showcase::chance($rate)) {
-                        $this->sampledRun($project, $spec, $environment, $route, $ts, $status, $us, $rate);
+                        $this->sampledRun($project, $spec, $environment, $route, $ts, $status, $us, $rate, $failed);
                     }
                 }
 
-                foreach ($sums as $status => [$count, $us]) {
+                foreach ($sums as $status => [$count, $us, $failures, $unknown]) {
                     $row = $this->template("count|{$environment}|{$i}|{$status}", fn () => Bulk::row(
                         RequestCount::factory()->for($project)->forRoute($route[0], $route[1], $status)->onDomain($this->domain($spec, $route)),
                         ['environment' => $environment, 'kind' => Showcase::requestKind($route)['kind'] ?? ''],
@@ -116,6 +119,8 @@ class ShowcaseTrafficSeeder extends Seeder
                     $row['minute'] = $minute;
                     $row['count'] = $count;
                     $row['duration_us'] = $us;
+                    $row['failed_count'] = $failures;
+                    $row['unknown_count'] = $unknown;
                     $this->bulk->push('request_counts', $row);
                 }
             }
@@ -160,14 +165,14 @@ class ShowcaseTrafficSeeder extends Seeder
      * @param  array<string, mixed>  $spec
      * @param  array<int, mixed>  $route
      */
-    private function sampledRun(Project $project, array $spec, string $environment, array $route, int $minute, int $status, int $us, float $rate): void
+    private function sampledRun(Project $project, array $spec, string $environment, array $route, int $minute, int $status, int $us, float $rate, ?bool $failed): void
     {
         $at = CarbonImmutable::createFromTimestampMs($minute * 1000 + mt_rand(0, 59_999));
         $trace = Showcase::traceId();
         // Keyed by kind too: an Inertia route is visited, partially reloaded and prefetched.
-        $row = $this->template("run|{$environment}|{$route[1]}|{$route[0]}|".($route[5]['kind'] ?? ''), fn () => Bulk::row(
+        $row = $this->template("run|{$environment}|{$route[1]}|{$route[0]}|".($route[5]['kind'] ?? '').json_encode($failed), fn () => Bulk::row(
             RequestRun::factory()->for($project)->onDomain($this->domain($spec, $route))->forRoute($route[0], $route[1], $route[2]),
-            ['environment' => $environment, ...Showcase::requestKind($route), ...$this->livewireUrl($spec, $route)],
+            ['environment' => $environment, ...Showcase::requestKind($route, $failed), ...$this->requestUrl($spec, $route)],
         ));
         $row['trace_id'] = $trace;
         $row['release'] = Showcase::release($spec, $at);
@@ -287,15 +292,16 @@ class ShowcaseTrafficSeeder extends Seeder
     }
 
     /**
-     * A Livewire update's url is Livewire's update route, not its component and method.
+     * A Livewire update's url is Livewire's update route, not its component and method, and
+     * an MCP call's the server's, not its tool.
      *
      * @param  array<string, mixed>  $spec
      * @param  array<int, mixed>  $route
      * @return array{url?: string}
      */
-    private function livewireUrl(array $spec, array $route): array
+    private function requestUrl(array $spec, array $route): array
     {
-        return str_starts_with($route[1], 'livewire:') ? ['url' => 'https://'.$this->domain($spec, $route).Showcase::path($route[1])] : [];
+        return Showcase::path($route[1]) !== $route[1] ? ['url' => 'https://'.$this->domain($spec, $route).Showcase::path($route[1])] : [];
     }
 
     /**
