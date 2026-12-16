@@ -4,11 +4,17 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-16
+
 ### Added
 
 - **MCP** requests: a call to an app's `laravel/mcp` server is shown under the tool it called (`/mcp → get-timeline`) with the kind **MCP**, also on its trace. The new **MCP errors** column, with a sort of its own, is the share of calls answered with an error, such as a tool error. Those are HTTP 200, so they stay out of the error rate; calls whose outcome the SDK cannot tell are left out, and said to be unknown. Needs Laravel Lumberjack 0.16.0 or newer. Only the method, the tool's name and whether it failed are stored.
 - The `list_routes` MCP tool returns `mcp` for those routes (`failed`, `unknown`, `error_rate`) and sorts by `mcp_errors`.
 - `POST /api/ingest` takes `failed` and `unknown` on `request_counts` rows of the kind `mcp`.
+
+### Changed
+
+- Updated the PHP and JavaScript packages, among them Laravel 13.46, Guzzle 8 and Vite+ 1.10.
 
 ## [0.16.0] - 2026-11-23
 
@@ -390,7 +396,8 @@ No changes to the application. The install script and Docker images are now test
 
 First public release.
 
-[Unreleased]: https://github.com/ExeQue/lumberjack/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/ExeQue/lumberjack/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/ExeQue/lumberjack/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/ExeQue/lumberjack/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ExeQue/lumberjack/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/ExeQue/lumberjack/compare/v0.14.0...v0.14.1
