@@ -64,10 +64,11 @@ When requests came in on more than one domain in the period, a **Domain** picker
 next to the search. With **All domains**, the same route on two domains shows as two
 rows, with a **Domain** column.
 
-### Inertia and Livewire requests
+### Inertia, Livewire and MCP requests
 
 With [Laravel Lumberjack](./libraries) 0.13 or later, the SDK tells Inertia and Livewire
-requests apart from ordinary ones, and each kind of a route is its own row with a badge:
+requests apart from ordinary ones, and from 0.16 also calls to a `laravel/mcp` server. Each
+kind of a route is its own row with a badge:
 
 | Kind                 | What it is                                                      |
 | -------------------- | --------------------------------------------------------------- |
@@ -75,6 +76,7 @@ requests apart from ordinary ones, and each kind of a route is its own row with 
 | **Inertia partial**  | A partial reload, such as the request that loads deferred props |
 | **Inertia prefetch** | A visit prefetched before the user asked for it                 |
 | **Livewire**         | A Livewire update, under the component and method it called     |
+| **MCP**              | A call to the app's own MCP server, under the tool it called    |
 
 ![An Inertia app's requests: each page as a visit, a partial reload and a prefetch](./screenshots/routes-inertia.png)
 
@@ -86,12 +88,26 @@ as `livewire:(batch)`.
 
 ![A Livewire app's requests: the polling bell apart from the reply form's save](./screenshots/routes-livewire.png)
 
+An MCP server has one address, so without the tool its slow and quick tools would share a
+row. A tool is shown as `/mcp → get-timeline`, and the protocol's other methods in
+parentheses, such as `/mcp → (tools/list)`. `/mcp → (tools/call)` is calls that never ran a
+tool, such as one the server does not have.
+
+![An app's MCP server: each tool with its own times and MCP errors](./screenshots/routes-mcp.png)
+
+A tool that answers with an error is still an HTTP 200, so it is not in the error rate. The
+**MCP errors** column, shown when the table has MCP calls, is the share of calls answered with
+an error, and **Highest MCP error rate** sorts by it. Calls whose outcome the SDK cannot
+tell, such as a streamed answer, are left out of the share; when there are no others, it
+says **unknown**. Lumberjack stores the method, the tool's name and whether the call failed,
+never its arguments, its answer or who made it.
+
 When any route has a kind, a **Kind** picker appears next to the search: all kinds,
 ordinary requests only, or one kind.
 
-A trace of an Inertia or Livewire request shows what the SDK knew about it: the Inertia
-component and which props a partial reload asked for, or the Livewire components, the
-methods they called and the page they live on. Each Livewire call and render is a step
+A trace of an Inertia, Livewire or MCP request shows what the SDK knew about it: the Inertia
+component and which props a partial reload asked for, the method, tool and outcome of an
+MCP call, or the Livewire components, the methods they called and the page they live on. Each Livewire call and render is a step
 on the timeline.
 
 ![The trace of a Livewire update of two components, with each call and render](./screenshots/trace-livewire.png)

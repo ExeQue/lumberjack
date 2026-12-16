@@ -76,6 +76,19 @@ class RequestRunFactory extends Factory
         ]);
     }
 
+    /** A call to a tool of the app's MCP server, under the route the SDK gives it; a tool error is still a 200. */
+    public function mcpToolCall(string $tool, ?bool $failed = false): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'method' => 'POST',
+            'route' => "/mcp → {$tool}",
+            'route_name' => null,
+            'url' => self::url($attributes['domain'] ?? null, '/mcp'),
+            'kind' => RequestKind::Mcp,
+            'context' => ['mcp' => ['method' => 'tools/call', 'name' => $tool, 'failed' => $failed]],
+        ]);
+    }
+
     /** Seconds, not milliseconds. */
     public function slow(): static
     {

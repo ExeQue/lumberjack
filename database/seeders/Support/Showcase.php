@@ -225,9 +225,10 @@ final class Showcase
      * ordinary request.
      *
      * @param  array<int, mixed>  $route
+     * @param  bool|null  $failed  an MCP call's outcome, see mcpFailed()
      * @return array{kind: string|null, context: array<string, mixed>|null}
      */
-    public static function requestKind(array $route): array
+    public static function requestKind(array $route, ?bool $failed = null): array
     {
         $extra = $route[5] ?? [];
         $kind = $extra['kind'] ?? null;
@@ -237,6 +238,7 @@ final class Showcase
                 'components' => array_map(fn (array $c): array => ['name' => $c[0], 'class' => $c[1], 'calls' => $c[2], 'updates' => $c[3]], $extra['components']),
                 'page' => $extra['page'] ?? null,
             ]],
+            $kind === 'mcp' => ['mcp' => ['method' => $extra['call'][0], 'name' => $extra['call'][1] ?? null, 'failed' => $failed]],
             is_string($kind) && str_starts_with($kind, 'inertia') => ['inertia' => [
                 'component' => $extra['component'] ?? null,
                 'partial' => $kind === 'inertia-partial',
@@ -252,10 +254,23 @@ final class Showcase
         return ['kind' => $kind, 'context' => $context];
     }
 
-    /** The path a request to a catalog route went to: Livewire's update route for a Livewire one. */
+    /**
+     * Whether a call to this catalog route failed, at the share its extra names: null for a
+     * tool that streams its answer, and for every other kind.
+     *
+     * @param  array<int, mixed>  $route
+     */
+    public static function mcpFailed(array $route): ?bool
+    {
+        $share = $route[5]['failed'] ?? null;
+
+        return $share !== null ? self::chance($share) : null;
+    }
+
+    /** The path a request to a catalog route went to: Livewire's update route for a Livewire one, the server's for an MCP call. */
     public static function path(string $route): string
     {
-        return str_starts_with($route, 'livewire:') ? '/livewire/update' : $route;
+        return str_starts_with($route, 'livewire:') ? '/livewire/update' : explode(' → ', $route)[0];
     }
 
     private static function bump(float $hour, float $center, float $width): float

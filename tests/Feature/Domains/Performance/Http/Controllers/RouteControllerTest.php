@@ -186,3 +186,49 @@ describe('request kinds', function () {
         'ordinary requests' => ['none', '/dashboard', null],
     ]);
 });
+
+describe('MCP calls', function () {
+    beforeEach(function () {
+        $this->project = Project::factory()->create();
+        $this->user = User::factory()->inTeam($this->project->team)->create();
+        $this->routes = fn (string $sort = 'p95') => collect(app(RouteStatisticsQuery::class)->get($this->project->id, Period::Day, sort: $sort, byKind: true));
+    });
+
+    it('shows the calls that failed beside the error rate, over those with a known outcome', function () {
+        $counts = RequestCount::factory()->for($this->project)->state(['minute' => now()->subMinutes(5)->startOfMinute()]);
+        $counts->mcpToolCalls('get-timeline', failed: 3, unknown: 4)->requests(10, 1_000)->create();
+        $counts->mcpToolCalls('export', unknown: 2)->requests(2, 1_000)->create();
+        $counts->forRoute('GET', '/dashboard')->requests(5, 1_000)->create();
+
+        $this->actingAs($this->user)
+            ->get(route('routes.index', ['project' => $this->project, 'sort' => 'mcp_errors']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.sort', 'mcp_errors')
+                ->where('routes.0', fn ($r) => $r['route'] === '/mcp → get-timeline' && $r['kind'] === 'mcp' && (float) $r['error_rate'] === 0.0 && $r['mcp'] === ['failed' => 3, 'unknown' => 4, 'error_rate' => 0.5])
+                ->has('routes', 3));
+
+        $routes = ($this->routes)()->keyBy('route');
+
+        expect($routes['/mcp → export']['mcp'])->toBe(['failed' => 0, 'unknown' => 2, 'error_rate' => null])
+            ->and($routes['/dashboard']['mcp'])->toBeNull();
+    });
+
+    it('weighs the outcomes of runs where the SDK sent no counts', function () {
+        $run = RequestRun::factory()->for($this->project)->sampledAt(0.5)->state(['occurred_at' => now()->subMinutes(5)]);
+        $run->mcpToolCall('get-timeline')->create();
+        $run->mcpToolCall('get-timeline', failed: true)->create();
+        $run->mcpToolCall('get-timeline', failed: null)->create();
+
+        expect(($this->routes)()->sole())->toMatchArray(['requests' => 6, 'mcp' => ['failed' => 2, 'unknown' => 2, 'error_rate' => 0.5]]);
+    });
+
+    it('marks a failed call among the slowest, whatever its status', function () {
+        RequestRun::factory()->for($this->project)->mcpToolCall('get-timeline', failed: true)->create(['occurred_at' => now()->subMinutes(5)]);
+
+        $this->actingAs($this->user)
+            ->get(route('routes.index', ['project' => $this->project, 'route' => '/mcp → get-timeline', 'method' => 'POST', 'route_kind' => 'mcp']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('detail.slowest.0.status', 200)
+                ->where('detail.slowest.0.mcp_failed', true));
+    });
+});

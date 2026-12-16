@@ -22,6 +22,9 @@ enum RequestKind: string
     /** A Livewire update; the route is the component and method it called. */
     case Livewire = 'livewire';
 
+    /** A call to an MCP server; the route is the server's with the tool or method called. */
+    case Mcp = 'mcp';
+
     /** The kind an event names, or null for an ordinary request or one a newer SDK knows of. */
     public static function fromEvent(mixed $value): ?self
     {

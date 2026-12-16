@@ -9,9 +9,9 @@
 // DOCS_PROJECT       the project to show (the seeded Storefront)
 // DOCS_AI_PROJECT    the project whose AI usage to show, by name or /projects/<uuid> (the
 //                    seeded Customer Portal, else DOCS_PROJECT)
-// DOCS_LIVEWIRE_PROJECT, DOCS_INERTIA_PROJECT
-//                    the projects whose Livewire and Inertia requests to show (the seeded
-//                    Helpdesk and Planner)
+// DOCS_LIVEWIRE_PROJECT, DOCS_INERTIA_PROJECT, DOCS_MCP_PROJECT
+//                    the projects whose Livewire, Inertia and MCP requests to show (the seeded
+//                    Helpdesk, Planner and Orders API)
 // CHROME_PATH        a Chrome or Chromium to use instead of the one Puppeteer downloads
 //
 // It only reads: it opens pages and dialogs but never saves or submits anything.
@@ -143,7 +143,7 @@ if (!aiProject) {
     );
 }
 const ai = `${aiProject ?? project}/ai`;
-// Livewire and Inertia requests, each from a project of its own.
+// Livewire, Inertia and MCP requests, each from a project of its own.
 const projectNamed = (name) =>
     page.evaluate((n) => {
         const link = [
@@ -157,6 +157,7 @@ const livewire = await projectNamed(
 const inertia = await projectNamed(
     process.env.DOCS_INERTIA_PROJECT ?? 'Planner',
 );
+const mcp = await projectNamed(process.env.DOCS_MCP_PROJECT ?? 'Orders API');
 const livewireBatch = livewire
     ? `${livewire}/requests?sort=count&method=POST&route=${encodeURIComponent('livewire:(batch)')}&route_kind=livewire`
     : null;
@@ -364,6 +365,10 @@ const shots = {
     },
     'routes-inertia': {
         path: inertia ? `${inertia}/requests` : null,
+        fullPage: true,
+    },
+    'routes-mcp': {
+        path: mcp ? `${mcp}/requests?kind=mcp` : null,
         fullPage: true,
     },
     'trace-livewire': { path: livewireTrace },

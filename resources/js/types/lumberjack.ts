@@ -105,7 +105,8 @@ export type RequestKind =
     | 'inertia'
     | 'inertia-partial'
     | 'inertia-prefetch'
-    | 'livewire';
+    | 'livewire'
+    | 'mcp';
 
 /** What the SDK knows about a request beyond its route. */
 export type RequestContext = {
@@ -128,6 +129,13 @@ export type RequestContext = {
         prefetch: boolean;
         version_mismatch: boolean;
     };
+    mcp?: {
+        method: string | null;
+        /** The tool or prompt called. */
+        name: string | null;
+        /** Null when the SDK could not tell, as for a streamed answer. */
+        failed: boolean | null;
+    };
 };
 
 export const REQUEST_KINDS: RequestKind[] = [
@@ -135,6 +143,7 @@ export const REQUEST_KINDS: RequestKind[] = [
     'inertia-partial',
     'inertia-prefetch',
     'livewire',
+    'mcp',
 ];
 
 export type RouteStat = {
@@ -155,6 +164,13 @@ export type RouteStat = {
     total_us: number;
     apdex: number | null;
     statuses: Record<'2xx' | '3xx' | '4xx' | '5xx', number>;
+    /** Calls to an MCP server answered with an error, whatever their status; null for other routes. */
+    mcp: {
+        failed: number;
+        unknown: number;
+        /** Of the calls whose outcome is known; null when none is. */
+        error_rate: number | null;
+    } | null;
     series?: number[];
 };
 

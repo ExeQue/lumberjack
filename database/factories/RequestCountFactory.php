@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Domains\Performance\Enums\RequestKind;
 use App\Domains\Performance\Models\RequestCount;
 use App\Domains\Projects\Models\Project;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -37,6 +38,12 @@ class RequestCountFactory extends Factory
     public function onDomain(string $domain): static
     {
         return $this->state(fn () => ['domain' => $domain]);
+    }
+
+    /** Calls to a tool of the app's MCP server, this many failed and this many with an unknown outcome. */
+    public function mcpToolCalls(string $tool, int $failed = 0, int $unknown = 0): static
+    {
+        return $this->state(fn () => ['method' => 'POST', 'route' => "/mcp → {$tool}", 'kind' => RequestKind::Mcp->value, 'failed_count' => $failed, 'unknown_count' => $unknown]);
     }
 
     /** This many requests, each taking about this long. */

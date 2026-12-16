@@ -109,4 +109,27 @@ describe('request kinds', function () {
 
         expect(RequestCount::query()->orderBy('kind')->pluck('count', 'kind')->all())->toBe(['' => 4, 'inertia-partial' => 2]);
     });
+
+    it('adds up the MCP calls that failed, apart from their status', function () {
+        $row = ['method' => 'POST', 'route' => '/mcp → get-timeline', 'status' => 200, 'kind' => 'mcp', 'count' => 5, 'duration_ms_sum' => 4, 'failed' => 2, 'unknown' => 1];
+
+        $this->postJson('/api/ingest', $this->batch([($this->counts)([$row, $row])]), $this->auth)->assertStatus(202);
+        $this->postJson('/api/ingest', $this->batch([($this->counts)([$row])]), $this->auth)->assertStatus(202);
+
+        expect(RequestCount::sole())->toMatchArray(['route' => '/mcp → get-timeline', 'kind' => 'mcp', 'status_code' => 200, 'count' => 15, 'failed_count' => 6, 'unknown_count' => 3]);
+    });
+
+    it('keeps the outcomes within the count, and takes counts without any', function (array $outcomes, int $failed, int $unknown) {
+        $row = ['method' => 'POST', 'route' => '/mcp → get-timeline', 'status' => 200, 'kind' => 'mcp', 'count' => 3, 'duration_ms_sum' => 4];
+
+        $this->postJson('/api/ingest', $this->batch([($this->counts)([[...$row, ...$outcomes]])]), $this->auth)->assertStatus(202);
+
+        expect(RequestCount::sole())->toMatchArray(['count' => 3, 'failed_count' => $failed, 'unknown_count' => $unknown]);
+    })->with([
+        'none, which is unknown' => [[], 0, 3],
+        'failures only' => [['failed' => 1], 1, 0],
+        'more than the count' => [['failed' => 2, 'unknown' => 9], 2, 1],
+        'negative' => [['failed' => -1, 'unknown' => -1], 0, 0],
+        'no numbers' => [['failed' => 'many', 'unknown' => [1]], 0, 0],
+    ]);
 });

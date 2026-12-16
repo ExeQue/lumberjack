@@ -73,6 +73,8 @@ type Detail = {
         host: string | null;
         domain: string | null;
         status: number | null;
+        /** Whether an MCP call was answered with an error; null for other requests too. */
+        mcp_failed: boolean | null;
         duration_us: number;
         trace_id: string | null;
         queries: number | null;
@@ -162,6 +164,7 @@ export default function RoutesIndex({
                   ['detail', 'filters'],
               );
     const selected = routes.find(isSelected);
+    const hasMcp = routes.some((r) => r.mcp);
     const totalRequests = routes.reduce((sum, r) => sum + r.requests, 0);
 
     return (
@@ -302,6 +305,9 @@ export default function RoutesIndex({
                                 <option value="apdex">
                                     {t('routes.sort.apdex')}
                                 </option>
+                                <option value="mcp_errors">
+                                    {t('routes.sort.mcp_errors')}
+                                </option>
                             </Select>
                         </>
                     }
@@ -345,6 +351,16 @@ export default function RoutesIndex({
                                     <th className={`${thClass} text-right`}>
                                         {t('routes.columns.error_rate')}
                                     </th>
+                                    {hasMcp && (
+                                        <th
+                                            className={`${thClass} text-right`}
+                                            title={t(
+                                                'routes.columns.mcp_errors_help',
+                                            )}
+                                        >
+                                            {t('routes.columns.mcp_errors')}
+                                        </th>
+                                    )}
                                     <th className={`${thClass} text-right`}>
                                         {t('routes.columns.total')}
                                     </th>
@@ -475,6 +491,9 @@ export default function RoutesIndex({
                                             >
                                                 {formatPercent(r.error_rate, 2)}
                                             </td>
+                                            {hasMcp && (
+                                                <McpErrorCell mcp={r.mcp} />
+                                            )}
                                             <td
                                                 className={`${tdClass} ${numClass} text-ink-2`}
                                             >
@@ -580,6 +599,12 @@ export default function RoutesIndex({
                                         })}
                                     </span>
                                 )}
+                                {selected?.mcp && (
+                                    <McpErrors
+                                        mcp={selected.mcp}
+                                        requests={selected.requests}
+                                    />
+                                )}
                             </DialogHeader>
                             <div className="flex flex-wrap">
                                 <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-2 p-4">
@@ -648,6 +673,13 @@ export default function RoutesIndex({
                                                         {formatDuration(
                                                             s.duration_us,
                                                         )}
+                                                        {s.mcp_failed && (
+                                                            <Badge tone="err">
+                                                                {t(
+                                                                    'routes.detail.mcp_failed',
+                                                                )}
+                                                            </Badge>
+                                                        )}
                                                         {s.status !== null && (
                                                             <Badge
                                                                 tone={
@@ -687,6 +719,56 @@ const STATUS_TONES: [keyof RouteStat['statuses'], string][] = [
     ['4xx', 'bg-warn'],
     ['5xx', 'bg-err'],
 ];
+
+/** The MCP error rate of a route in the table; empty for a route that is no MCP call. */
+function McpErrorCell({ mcp }: { mcp: RouteStat['mcp'] }) {
+    const t = useT();
+    const rate = mcp?.error_rate ?? null;
+
+    return (
+        <td
+            className={cn(
+                tdClass,
+                numClass,
+                rate !== null && rate > 0.01
+                    ? 'text-err'
+                    : !rate && 'text-ink-3',
+            )}
+        >
+            {mcp &&
+                (rate === null
+                    ? t('routes.columns.mcp_errors_unknown')
+                    : formatPercent(rate, 2))}
+        </td>
+    );
+}
+
+function McpErrors({
+    mcp,
+    requests,
+}: {
+    mcp: NonNullable<RouteStat['mcp']>;
+    requests: number;
+}) {
+    const t = useT();
+
+    return (
+        <span className="text-xs text-ink-3">
+            {mcp.error_rate !== null &&
+                t('routes.detail.mcp_errors', {
+                    failed: formatNumber(mcp.failed),
+                    known: formatNumber(requests - mcp.unknown),
+                    rate: formatPercent(mcp.error_rate, 2),
+                })}{' '}
+            {mcp.unknown > 0 &&
+                t(
+                    'routes.detail.mcp_unknown',
+                    { calls: formatNumber(mcp.unknown) },
+                    mcp.unknown,
+                )}
+        </span>
+    );
+}
 
 function StatusBar({ statuses }: { statuses: RouteStat['statuses'] }) {
     const t = useT();

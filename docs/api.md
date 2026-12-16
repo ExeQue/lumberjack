@@ -61,10 +61,12 @@ A `request` event carries `method`, `route`, `url`, `status`, `duration_ms` and
 `memory_peak`. `route` is the route's URI, or the path when no route matched. It may
 also carry:
 
-| Field        | Notes                                                                                                                                                                               |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`     | The host the request was made to, such as `shop.example.com`. Include the port only when it is not the default. Without it, Lumberjack takes the host from `url`. Stored lowercase. |
-| `route_name` | The framework's name for the route, such as `orders.show`.                                                                                                                          |
+| Field        | Notes                                                                                                                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`     | The host the request was made to, such as `shop.example.com`. Include the port only when it is not the default. Without it, Lumberjack takes the host from `url`. Stored lowercase.                             |
+| `route_name` | The framework's name for the route, such as `orders.show`.                                                                                                                                                      |
+| `kind`       | What the request was beyond its route: `inertia`, `inertia-partial`, `inertia-prefetch`, `livewire` or `mcp`. Any other value is an ordinary request.                                                           |
+| `context`    | An object with what is known about a request of that kind, under `inertia`, `livewire` or `mcp`. For `mcp`: `method`, `name` (the tool or prompt) and `failed` (`null` when unknown). Other fields are dropped. |
 
 ### Sampling
 
@@ -98,16 +100,19 @@ sampled or not:
 }
 ```
 
-| Field                      | Notes                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `counts`                   | Required. A list of at most 501 rows. A missing list or a longer one is rejected with 422. |
-| `counts[].method`          | The HTTP method.                                                                           |
-| `counts[].route`           | The route's URI, or the path when no route matched.                                        |
-| `counts[].domain`          | Optional, as on a `request` event.                                                         |
-| `counts[].status`          | The response status.                                                                       |
-| `counts[].count`           | The number of requests. A row without a positive `count` is skipped.                       |
-| `counts[].duration_ms_sum` | The summed duration of those requests, in milliseconds.                                    |
-| `from`, `to`, `timestamp`  | Unix time in seconds. The counts are filed under the minute of `timestamp`.                |
+| Field                      | Notes                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `counts`                   | Required. A list of at most 501 rows. A missing list or a longer one is rejected with 422.                              |
+| `counts[].method`          | The HTTP method.                                                                                                        |
+| `counts[].route`           | The route's URI, or the path when no route matched.                                                                     |
+| `counts[].domain`          | Optional, as on a `request` event.                                                                                      |
+| `counts[].status`          | The response status.                                                                                                    |
+| `counts[].count`           | The number of requests. A row without a positive `count` is skipped.                                                    |
+| `counts[].duration_ms_sum` | The summed duration of those requests, in milliseconds.                                                                 |
+| `counts[].kind`            | Optional, as on a `request` event.                                                                                      |
+| `counts[].failed`          | For the kind `mcp`: how many of them were answered with an error, whatever their status.                                |
+| `counts[].unknown`         | For the kind `mcp`: how many of them may have failed, the SDK cannot tell. Without `failed` and `unknown`, all of them. |
+| `from`, `to`, `timestamp`  | Unix time in seconds. The counts are filed under the minute of `timestamp`.                                             |
 
 Send one event per request or one every few seconds, with the same result. The counts
 are kept as long as the [request runs](./projects#retention), and used as described

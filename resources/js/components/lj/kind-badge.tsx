@@ -2,7 +2,7 @@ import { Badge } from '@/components/lj/ui';
 import { useT } from '@/lib/i18n';
 import type { RequestKind } from '@/types/lumberjack';
 
-/** An Inertia or Livewire request told apart from an ordinary one. */
+/** An Inertia, Livewire or MCP request told apart from an ordinary one. */
 export function KindBadge({ kind }: { kind: RequestKind }) {
     const t = useT();
 

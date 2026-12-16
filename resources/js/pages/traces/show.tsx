@@ -396,7 +396,8 @@ export default function TraceShow({ project, trace }: Props) {
 
 function ContextCard({ context }: { context: RequestContext }) {
     const t = useT();
-    const { livewire, inertia } = context;
+    const { livewire, inertia, mcp } = context;
+    const title = livewire ? 'livewire' : mcp ? 'mcp' : 'inertia';
     const props = (
         [
             ['only', inertia?.only ?? []],
@@ -409,11 +410,7 @@ function ContextCard({ context }: { context: RequestContext }) {
         <Card aria-labelledby="h-context">
             <CardHeader
                 id="h-context"
-                title={
-                    livewire
-                        ? t('traces.context.livewire')
-                        : t('traces.context.inertia')
-                }
+                title={t(`traces.context.${title}`)}
                 description={
                     livewire?.page
                         ? t('traces.context.livewire_page', {
@@ -422,7 +419,7 @@ function ContextCard({ context }: { context: RequestContext }) {
                         : undefined
                 }
             />
-            <dl className="flex flex-col gap-2 px-4 pb-4 font-mono text-xs">
+            <dl className="flex flex-col gap-2 px-4 py-4 font-mono text-xs">
                 {livewire?.components.map((c, i) => (
                     <div key={i} className="flex flex-wrap gap-x-3 gap-y-1">
                         <dt className="text-ink" title={c.class ?? undefined}>
@@ -438,6 +435,36 @@ function ContextCard({ context }: { context: RequestContext }) {
                         </dd>
                     </div>
                 ))}
+                {mcp &&
+                    (
+                        [
+                            ['mcp_method', mcp.method],
+                            ['mcp_name', mcp.name],
+                            [
+                                'mcp_outcome',
+                                t(
+                                    `traces.context.${mcp.failed === null ? 'mcp_unknown' : mcp.failed ? 'mcp_failed' : 'mcp_ok'}`,
+                                ),
+                            ],
+                        ] as const
+                    )
+                        .filter(([, value]) => value !== null)
+                        .map(([key, value]) => (
+                            <div key={key} className="flex flex-wrap gap-x-3">
+                                <dt className="font-sans text-ink-3">
+                                    {t(`traces.context.${key}`)}
+                                </dt>
+                                <dd
+                                    className={
+                                        key === 'mcp_outcome' && mcp.failed
+                                            ? 'text-err'
+                                            : 'text-ink'
+                                    }
+                                >
+                                    {value}
+                                </dd>
+                            </div>
+                        ))}
                 {inertia?.component && (
                     <div className="flex flex-wrap gap-x-3">
                         <dt className="font-sans text-ink-3">

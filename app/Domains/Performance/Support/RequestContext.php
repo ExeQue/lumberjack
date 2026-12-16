@@ -9,7 +9,7 @@ namespace App\Domains\Performance\Support;
  * and to a bounded size: the client sends it, so nothing else and nothing longer is kept.
  *
  * @phpstan-type LivewireComponent array{name: string, class: string|null, calls: list<string>, updates: int}
- * @phpstan-type Context array{livewire?: array{components: list<LivewireComponent>, page: string|null}, inertia?: array{component: string|null, partial: bool, only: list<string>, except: list<string>, reset: list<string>, prefetch: bool, version_mismatch: bool}}
+ * @phpstan-type Context array{livewire?: array{components: list<LivewireComponent>, page: string|null}, inertia?: array{component: string|null, partial: bool, only: list<string>, except: list<string>, reset: list<string>, prefetch: bool, version_mismatch: bool}, mcp?: array{method: string|null, name: string|null, failed: bool|null}}
  */
 final class RequestContext
 {
@@ -29,6 +29,7 @@ final class RequestContext
 
         $livewire = is_array($context['livewire'] ?? null) ? $context['livewire'] : null;
         $inertia = is_array($context['inertia'] ?? null) ? $context['inertia'] : null;
+        $mcp = is_array($context['mcp'] ?? null) ? $context['mcp'] : null;
 
         $result = [];
 
@@ -55,6 +56,15 @@ final class RequestContext
                 'reset' => self::strings($inertia['reset'] ?? null),
                 'prefetch' => ($inertia['prefetch'] ?? false) === true,
                 'version_mismatch' => ($inertia['version_mismatch'] ?? false) === true,
+            ];
+        }
+
+        if ($mcp !== null) {
+            $result['mcp'] = [
+                'method' => self::string($mcp['method'] ?? null),
+                'name' => self::string($mcp['name'] ?? null),
+                // Null when the SDK could not tell, as for a streamed answer.
+                'failed' => is_bool($mcp['failed'] ?? null) ? $mcp['failed'] : null,
             ];
         }
 

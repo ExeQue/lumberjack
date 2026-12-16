@@ -24,7 +24,7 @@ class ListRoutes extends Tool
 
     protected string $name = 'list_routes';
 
-    protected string $description = 'Routes with request count, p50/p95/p99 duration in microseconds and 5xx error rate. Each kind of a route is its own row: an Inertia partial reload or prefetch apart from the full visit; a Livewire update has the component and method as its route. Use search to narrow to one route.';
+    protected string $description = 'Routes with request count, p50/p95/p99 duration in microseconds and 5xx error rate. Each kind of a route is its own row: an Inertia partial reload or prefetch apart from the full visit; a Livewire update has the component and method as its route, and a call to an MCP server the tool it called (/mcp → get-weather), with mcp.error_rate the share of calls answered with an error (null when no outcome is known), apart from the 5xx error rate. Use search to narrow to one route.';
 
     public function __construct(private readonly RouteStatisticsQuery $routes)
     {
@@ -36,7 +36,7 @@ class ListRoutes extends Tool
             'project' => $this->projectArgument($schema),
             'period' => $schema->string()->enum(['1h', '24h', '7d', '30d']),
             'environment' => $schema->string(),
-            'sort' => $schema->string()->enum(['p95', 'count', 'errors', 'total']),
+            'sort' => $schema->string()->enum(['p95', 'count', 'errors', 'total', 'mcp_errors']),
             'search' => $schema->string(),
         ];
     }

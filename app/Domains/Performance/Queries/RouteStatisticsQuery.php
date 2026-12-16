@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 class RouteStatisticsQuery
 {
-    public const array SORTS = ['p95' => 'p95', 'count' => 'requests', 'errors' => 'error_rate', 'total' => 'total_us', 'apdex' => 'frustration'];
+    public const array SORTS = ['p95' => 'p95', 'count' => 'requests', 'errors' => 'error_rate', 'total' => 'total_us', 'apdex' => 'frustration', 'mcp_errors' => 'mcp_error_rate'];
 
     /**
      * Apdex target: a request within this is satisfied, within four times it is tolerated,
@@ -26,7 +26,7 @@ class RouteStatisticsQuery
     /**
      * @param  string|null  $kind  a RequestKind value, '' for ordinary requests, or every kind when null
      * @param  bool  $byKind  each kind of a route its own row, instead of one row of all its kinds
-     * @return list<array{method: string, route: string, route_name: string|null, domain: string|null, kind: string|null, requests: int, p50: int|null, p95: int|null, p99: int|null, error_rate: float, total_us: int, apdex: float|null, statuses: array{'2xx': int, '3xx': int, '4xx': int, '5xx': int}}>
+     * @return list<array{method: string, route: string, route_name: string|null, domain: string|null, kind: string|null, requests: int, p50: int|null, p95: int|null, p99: int|null, error_rate: float, total_us: int, apdex: float|null, statuses: array{'2xx': int, '3xx': int, '4xx': int, '5xx': int}, mcp: array{failed: int, unknown: int, error_rate: float|null}|null}>
      */
     public function get(int $projectId, Period $period, ?string $environment = null, string $sort = 'p95', ?string $search = null, int $limit = 100, ?string $domain = null, ?string $kind = null, bool $byKind = false): array
     {
@@ -62,8 +62,10 @@ class RouteStatisticsQuery
      * the picked runs' share of satisfied and tolerated requests to the counted non-5xx ones.
      * A search matches the route or its name; by kind, each kind of a route is a row (an
      * Inertia partial reload is not the full visit), and split, so is each domain.
+     * An MCP call that failed is mostly a 200, so it has an error rate of its own, over the
+     * calls whose outcome is known.
      *
-     * @return list<array{method: string, route: string, route_name: string|null, domain: string|null, kind: string|null, requests: int, p50: int|null, p95: int|null, p99: int|null, error_rate: float, total_us: int, apdex: float|null, statuses: array{'2xx': int, '3xx': int, '4xx': int, '5xx': int}}>
+     * @return list<array{method: string, route: string, route_name: string|null, domain: string|null, kind: string|null, requests: int, p50: int|null, p95: int|null, p99: int|null, error_rate: float, total_us: int, apdex: float|null, statuses: array{'2xx': int, '3xx': int, '4xx': int, '5xx': int}, mcp: array{failed: int, unknown: int, error_rate: float|null}|null}>
      */
     private function compute(int $projectId, Period $period, ?string $environment, string $sort, ?string $search, int $limit, ?string $domain, ?string $kind, bool $byKind, bool $split): array
     {
@@ -91,7 +93,8 @@ class RouteStatisticsQuery
                 COALESCE(SUM(requests) FILTER (WHERE status_code BETWEEN 200 AND 299), 0) AS s2xx,
                 COALESCE(SUM(requests) FILTER (WHERE status_code BETWEEN 300 AND 399), 0) AS s3xx,
                 COALESCE(SUM(requests) FILTER (WHERE status_code BETWEEN 400 AND 499), 0) AS s4xx,
-                COALESCE(SUM(requests) FILTER (WHERE status_code >= 500), 0) AS s5xx");
+                COALESCE(SUM(requests) FILTER (WHERE status_code >= 500), 0) AS s5xx,
+                COALESCE(SUM(requests) FILTER (WHERE kind = 'mcp'), 0) AS mcp, SUM(failed) AS failed, SUM(unknown) AS unknown");
 
         $runKind = $byKind ? ", COALESCE(kind, '')" : '';
         $runDomain = $split ? ", COALESCE(domain, '')" : '';
@@ -113,6 +116,7 @@ class RouteStatisticsQuery
             'requests' => 't.requests',
             'error_rate' => 't.s5xx / t.requests',
             'total_us' => 't.total_us',
+            'mcp_error_rate' => 't.failed / NULLIF(t.mcp - t.unknown, 0)',
             'frustration' => "1 - {$apdex}",
             default => 'l.p95',
         };
@@ -120,7 +124,7 @@ class RouteStatisticsQuery
         $rows = DB::query()->fromSub($traffic, 't')
             ->leftJoinSub($latency, 'l', fn ($join) => $join->on('l.method', '=', 't.method')->on('l.route', '=', 't.route')->when($byKind)->on('l.kind', '=', 't.kind')->when($split)->on('l.domain', '=', 't.domain'))
             ->where('t.requests', '>', 0)
-            ->selectRaw('t.method, t.route, '.($byKind ? 't.kind' : 'NULL AS kind').', '.($split ? 't.domain' : 'NULL AS domain').", l.route_name, t.requests, t.total_us, t.s2xx, t.s3xx, t.s4xx, t.s5xx, l.p50, l.p95, l.p99, {$apdex} AS apdex")
+            ->selectRaw('t.method, t.route, '.($byKind ? 't.kind' : 'NULL AS kind').', '.($split ? 't.domain' : 'NULL AS domain').", l.route_name, t.requests, t.total_us, t.s2xx, t.s3xx, t.s4xx, t.s5xx, t.mcp, t.failed, t.unknown, l.p50, l.p95, l.p99, {$apdex} AS apdex")
             ->orderByRaw("{$order} DESC NULLS LAST")
             ->limit($limit)
             ->get();
@@ -128,6 +132,7 @@ class RouteStatisticsQuery
         return array_values($rows->map(function (object $row): array {
             $r = (array) $row;
             $requests = (float) $r['requests'];
+            $known = (float) $r['mcp'] - (float) $r['unknown'];
 
             return [
                 'method' => (string) $r['method'],
@@ -143,6 +148,11 @@ class RouteStatisticsQuery
                 'total_us' => (int) round((float) $r['total_us']),
                 'apdex' => $r['apdex'] !== null ? round((float) $r['apdex'], 2) : null,
                 'statuses' => ['2xx' => (int) round((float) $r['s2xx']), '3xx' => (int) round((float) $r['s3xx']), '4xx' => (int) round((float) $r['s4xx']), '5xx' => (int) round((float) $r['s5xx'])],
+                'mcp' => (float) $r['mcp'] > 0 ? [
+                    'failed' => (int) round((float) $r['failed']),
+                    'unknown' => (int) round((float) $r['unknown']),
+                    'error_rate' => $known > 0 ? (float) $r['failed'] / $known : null,
+                ] : null,
             ];
         })->all());
     }
