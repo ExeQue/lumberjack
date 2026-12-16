@@ -7,7 +7,7 @@ namespace App\Domains\Health\Support;
 use App\Domains\Health\Exceptions\PrivateAddressException;
 use App\Domains\Health\Exceptions\ProbeFailedException;
 use App\Domains\Health\Exceptions\UnresolvableHostException;
-use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
+use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\Psr7\StreamWrapper;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -111,7 +111,7 @@ class NetworkGuard
         } catch (ConnectionException $e) {
             $previous = $e->getPrevious();
 
-            if ($body->full && $previous instanceof GuzzleRequestException && $previous->getResponse() !== null) {
+            if ($body->full && $previous instanceof ResponseException) {
                 return new Response($previous->getResponse());
             }
 
