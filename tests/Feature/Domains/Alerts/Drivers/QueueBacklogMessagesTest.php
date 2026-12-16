@@ -27,6 +27,7 @@ covers(BulkStatusChangeAlert::class, QueueBacklogAlert::class, QueueBacklogSetti
 
 describe('queue backlog messages', function () {
     beforeEach(function () {
+        $this->freezeTime();
         Http::fake(['*' => Http::response(null, 204)]);
         $this->project = Project::factory()->create(['name' => 'Shop']);
         $this->alert = fn (bool $recovered = false) => new QueueBacklogAlert($this->project, 'redis', 'emails', 1240, 840, new QueueBacklogSettings(), now()->subMinutes(7)->toImmutable(), $recovered, 'https://lumberjack.test/jobs');
