@@ -4,6 +4,12 @@ All notable changes are written here, newest first, in the [Keep a Changelog](ht
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-21
+
+### Changed
+
+- The image is built on PHP 8.5.14, the latest FrankenPHP 1 image for PHP 8.5. PHP 8.6 waits until the PHP extension installer can install `redis` on it.
+
 ## [0.17.0] - 2026-12-16
 
 ### Added
@@ -396,7 +402,8 @@ No changes to the application. The install script and Docker images are now test
 
 First public release.
 
-[Unreleased]: https://github.com/ExeQue/lumberjack/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/ExeQue/lumberjack/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/ExeQue/lumberjack/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ExeQue/lumberjack/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/ExeQue/lumberjack/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/ExeQue/lumberjack/compare/v0.14.1...v0.15.0
